@@ -90,7 +90,11 @@ flowchart LR
 * **Pre-registration.** A risk control for the battery (plan with cautious 25% and 75% price
   levels) was committed to git before it was run. It cut losing days from 108 to 28 but
   earned 43% less, so it was reported and not adopted.
-* **Tests.** 293 tests run on every push, including the battery's physics (never above full,
+* **Robustness.** Rerun with 5 other random seeds, the forecast stays 10.3% to 11.0% more
+  accurate and earns 36% to 41% more; the published seed sits in the middle. Building the
+  typical price only from prices out at the time costs £565 (2%). Details in
+  [`docs/experiments.md`](docs/experiments.md#robustness-checks).
+* **Tests.** 297 tests run on every push, including the battery's physics (never above full,
   never below empty, energy in minus losses equals energy out).
 
 ## Data findings along the way

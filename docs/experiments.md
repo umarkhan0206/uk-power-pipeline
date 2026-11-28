@@ -137,6 +137,50 @@ comparison that matters is against the alternatives. The settled price is used f
 the newest days may still be revised slightly.
 
 Run: `python -m ukpower.backtest.run` (after `python -m ukpower.forecast.evaluate`).
+
+## Robustness checks
+
+Two questions about the LightGBM residual model, checked after the results above and
+changing nothing in them. All runs are scored on the same 18,192 test half hours (every half
+hour with a settled price, as on the dashboard; the tables above use the 17,938 where every
+method has a forecast) with the same battery.
+
+**1. Is the published run a lucky one?** Same data and settings, only LightGBM's random seed
+changes. Seed 42 was fixed before any result was seen.
+
+| Seed | MAE (£/MWh) | Battery profit |
+|---|---|---|
+| 42 (published) | 29.78 | £28,965 |
+| 1 | 29.86 | £29,153 |
+| 2 | 29.61 | £28,906 |
+| 3 | 29.74 | £29,650 |
+| 4 | 29.61 | £29,113 |
+| 5 | 29.78 | £28,491 |
+
+Seed 42 sits in the middle. Across seeds the forecast is 10.3% to 11.0% better than the
+typical price (MAE 33.28 on these half hours) and earns 36% to 41% more (£21,019).
+Run to run wobble alone moves profit by up to £1,160.
+
+**2. Did the typical price use prices that were not final yet?** The 28 day typical price
+for day D uses settled prices from D-30 to D-3. At 10:00 on D-1 the newest of those days had
+not been through every settlement run, but the backtest used their latest values. The
+pessimistic version builds the typical price from the feed price only, which was out at the
+time, and ignores settlement runs that had already arrived. The truth lies between the two.
+
+| Typical price built from | MAE (£/MWh) | Battery profit | Typical price forecast's own profit |
+|---|---|---|---|
+| Settled prices (published) | 29.78 | £28,965 | £21,019 |
+| Feed price only | 29.85 | £28,400 | £21,236 |
+
+The typical price differs by more than 1p in 7.8% of test half hours, by £0.27 on average.
+The pessimistic version costs £565, less than the seed to seed range above, and its gain
+over its own typical price forecast is 34%.
+
+**Conclusion:** "about 10% more accurate" holds in every run. The money gain is 34% to 41%
+across these checks; 38% is the pre-registered run. Nothing in the headline changes.
+
+Run: `python scripts/robustness_check.py` (about 5 minutes).
+
 ## Notes
 
 - The newest training targets are today's settled view, which in real life would not

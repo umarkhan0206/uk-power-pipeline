@@ -1,6 +1,6 @@
 """Copy a small public slice of the results into results/ for the dashboard.
 
-results/ is committed to git, so the dashboard can run on Streamlit Community Cloud
+results/ is committed to git, so the dashboard can be built (scripts/build_dashboard.py)
 without the pipeline, the data folder or Databricks.
 
 Run (after python -m ukpower.forecast.evaluate and python -m ukpower.backtest.run):

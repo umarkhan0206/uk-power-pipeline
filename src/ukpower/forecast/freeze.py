@@ -164,7 +164,10 @@ def save(
     files = {}
     for m in models:
         path = folder / f"{m.name}.txt"
-        m.model.booster.save_model(path, num_iteration=m.model.best_iteration)
+        # Written with Linux line endings on every machine, so the fingerprint below matches
+        # the file in git (which stores LF) wherever the model is checked.
+        text = m.model.booster.model_to_string(num_iteration=m.model.best_iteration)
+        path.write_bytes(text.replace("\r\n", "\n").encode("utf-8"))
         files[m.name] = {
             "file": path.name,
             "level": m.level,
@@ -193,7 +196,7 @@ def save(
         "features": models[0].model.features,
         "models": files,
     }
-    (folder / "model_card.json").write_text(json.dumps(card, indent=2) + "\n", encoding="utf-8")
+    (folder / "model_card.json").write_bytes((json.dumps(card, indent=2) + "\n").encode("utf-8"))
     return folder
 
 

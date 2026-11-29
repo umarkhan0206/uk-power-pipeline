@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import date
 from pathlib import Path
@@ -100,3 +101,19 @@ def test_save_writes_models_and_a_card_and_never_overwrites(tmp_path: Path) -> N
     with pytest.raises(FileExistsError):
         freeze.save(models, data, ForecastSettings(), date(2026, 11, 29), date(2026, 11, 27),
                     folder)  # fmt: skip
+
+
+def test_saved_files_use_linux_line_endings_so_fingerprints_match_git(tmp_path: Path) -> None:
+    features = ["a", PROFILE]
+    models = [freeze.FrozenModel("lgbm_q50", 0.5, tiny_model(features))]
+    frame = pd.DataFrame(
+        {"settlement_date": pd.to_datetime(["2026-01-01"]), "target_price": [1.0], PROFILE: [1.0]}
+    )
+    data = freeze.TrainingData(frame=frame, placeholder_zeros=0, run_types={})
+    folder = freeze.save(
+        models, data, ForecastSettings(), date(2026, 11, 29), date(2026, 11, 27), tmp_path / "f"
+    )
+    model_bytes = (folder / "lgbm_q50.txt").read_bytes()
+    card = json.loads((folder / "model_card.json").read_text(encoding="utf-8"))
+    assert b"\r" not in model_bytes and b"\r" not in (folder / "model_card.json").read_bytes()
+    assert card["models"]["lgbm_q50"]["sha256"] == hashlib.sha256(model_bytes).hexdigest()

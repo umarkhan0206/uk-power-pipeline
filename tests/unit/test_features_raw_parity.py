@@ -77,3 +77,12 @@ def test_compare_counts_changed_and_blanked_values() -> None:
     table, _ = compare(frame([1.0, 2.0]), frame([1.1, np.nan]))
     assert table.loc["x", "differ"] == 2
     assert table.loc["x", "gold_value_built_blank"] == 1
+
+
+def test_read_source_can_leave_out_files_downloaded_after_a_cutoff(tmp_path: Path) -> None:
+    rows = {"data": [{"a": 1}]}
+    land(tmp_path, "src", "2026-01-15", "20260116T000000000000Z_abcdef12.json", rows)
+    land(tmp_path, "src", "2026-01-15", "20261129T000000000000Z_abcdef13.json", rows)
+    cutoff = pd.Timestamp("2026-11-03", tz="UTC")
+    assert len(read_source(tmp_path, "src")) == 2
+    assert len(read_source(tmp_path, "src", fetched_before=cutoff)) == 1

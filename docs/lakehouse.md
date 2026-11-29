@@ -193,7 +193,10 @@ actuals stay in Silver for solar and comparison. The model phase will test both.
   newest complete earlier run (every 6 h, up to 48 h back). It falls back only for
   "run not available" or blank values, never for rate limits or server errors.
 * 4 of 6 bad target days were rescued: 2025-08-06, 2025-08-07, 2025-08-10 and 2026-06-24.
-  2025-08-08 and 2025-08-09 have no complete run within 48 h and stay as gaps.
+  2025-08-08 and 2025-08-09 had no complete run within 48 h and stayed as gaps in Gold.
+  On 29 November 2026 Open-Meteo returned the normal 00:00 runs for both days, so the
+  landing zone now has them; Gold (exported earlier) still shows the gaps. The parity check
+  therefore only uses files downloaded before the Gold export.
 * The hollow files for 2025-08-08 and 2026-06-24 were moved to a quarantine folder,
   on the laptop and in the Databricks volume, not deleted.
 * Bronze reads the real run time from each file's metadata (`params.run`). Silver records

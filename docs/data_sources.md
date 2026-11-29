@@ -134,12 +134,16 @@ II to SF, SF to R1, R1 to R2, R2 to R3 (334) and R3 to RF; 288 moved BM to II.
   (II), on 19 October (2), 20 October (11) and 21 October (5): the same clustered pattern as
   the published feed's false zeros on 3 to 5 October, but in the settlement run.
 
-Not yet confirmed which is right for 19 to 21 October; the next look back will show whether
-SF restores the published prices. Working hypothesis: a zero marks missing input in
-whichever calculation produced it, so an early run alone is not trustworthy for zeros.
-Consequence for the forward test: flag II zeros that disagree with the published price and
-report results with and without them. Candidate Phase 5 check: a zero in one source but not
-the other.
+**Confirmed by the look back of 29 November 2026:** the SF run replaced all 18 zeros. 15
+returned exactly to the published (BM) price; 3 moved to a new value (20 October periods 47
+and 48, £115.00 to £150.50 and £138.66; 21 October period 1, £41.50 to £127.34). None is
+still £0.00. So an exact £0.00 in the II run is a placeholder, not a price.
+
+Consequences:
+- Training: an II price of exactly £0.00 is treated as missing, never as a label.
+- Forward test: each day is scored against its newest run, labelled with the run type, and
+  rescored when a later run arrives. II zeros are left out of the score until SF replaces them.
+- Candidate Phase 5 check: a zero in one source but not the other.
 
 ### Generation by fuel type (FUELHH)
 

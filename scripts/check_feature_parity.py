@@ -57,10 +57,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"Half hours in both: {rows['both']:,} | only in Gold: {rows['only_gold']:,} "
         f"| only built: {rows['only_built']:,}"
     )
+    in_gold_order = [c for c in gold.columns if c in built.columns] == list(built.columns)
+    print(f"Columns in Gold's order: {in_gold_order}")
     differing = table[table["differ"] > 0]
     identical = len(table) - len(differing)
     print(f"Columns compared: {len(table)} | identical in every half hour: {identical}")
-    if differing.empty and rows["only_gold"] == 0 and rows["only_built"] == 0:
+    if in_gold_order and differing.empty and rows["only_gold"] == 0 and rows["only_built"] == 0:
         print("PASS: the builder reproduces Gold exactly.")
         return 0
     print("\nFAIL. Columns that differ:\n" + differing.to_string())

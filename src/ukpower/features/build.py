@@ -18,6 +18,7 @@ from ukpower.config import Settings
 from ukpower.features.raw import RawTables
 
 KEYS = ["settlement_date", "settlement_period"]
+TIME_COLUMNS = ["start_time_utc", "decision_time_utc"]
 MIN_D3_PRICES = 43  # fewer than 90% of a 48 half hour day: daily summary left blank
 MIN_MID_TRADES = 300  # traded half hours needed in the 7 day window for its mean
 MID_PROVIDER = "APXMIDP"  # the only exchange that reports real trades
@@ -44,6 +45,25 @@ class FeatureSettings:
             solar_locations=[x.name for x in locs if x.group == "solar"],
             temp_locations=[x.name for x in locs if x.group == "demand"],
         )
+
+
+def column_order(cfg: FeatureSettings) -> list[str]:
+    """Gold's column order (without its target columns). The model sees features in this
+    order, and LightGBM samples columns by position, so the order is part of the model."""
+    return [
+        "settlement_date", "uk_hour", "settlement_period", "start_time_utc",
+        "fc_national_demand_mw", "fc_transmission_demand_mw", "fc_demand_age_h",
+        "decision_time_utc", "fc_wind_mw",
+        *[f"w100_{loc}" for loc in cfg.wind_locations],
+        *[f"cloud_{loc}" for loc in cfg.solar_locations],
+        *[f"temp_{loc}" for loc in cfg.temp_locations],
+        *[f"rad_{loc}" for loc in cfg.solar_locations],
+        "weather_run_age_h", "w100_mean", "rad_mean", "cloud_mean", "temp_mean",
+        "price_lag3", "price_lag7", "demand_lag2", "wind_actual_lag2",
+        "price_d3_mean", "price_d3_min", "price_d3_max", "price_d3_count",
+        "day_of_week", "is_weekend", "month",
+        "mid_lag2", "mid_7d_mean", "mid_7d_count", "mid_7d_profile",
+    ]  # fmt: skip
 
 
 def decision_times(days: pd.Series, cfg: FeatureSettings) -> pd.Series:
@@ -262,6 +282,18 @@ def _market_index_columns(g: pd.DataFrame, mid: pd.DataFrame) -> pd.DataFrame:
     return g
 
 
+def as_numbers(frame: pd.DataFrame, columns: list[str]) -> pd.DataFrame:
+    """Every model input as a float. A blank inside an API's integers would otherwise make
+    the whole column text (object), which the model cannot read.
+
+    Raises:
+        ValueError: if a value is not a number at all.
+    """
+    out = frame.copy()
+    out[columns] = out[columns].apply(pd.to_numeric).astype(float)
+    return out
+
+
 def build_features(
     raw: RawTables, cfg: FeatureSettings, days: list[date] | None = None
 ) -> pd.DataFrame:
@@ -317,4 +349,8 @@ def build_features(
 
     # 5. Market index (no publish time: only days up to D-2 are used)
     g = _market_index_columns(g, market_index(raw.market_index, cfg.tz))
-    return g.sort_values("start_time_utc").reset_index(drop=True)
+    order = column_order(cfg)
+    if sorted(order) != sorted(g.columns):
+        raise ValueError(f"built columns do not match Gold: {sorted(set(order) ^ set(g.columns))}")
+    g = g[order].sort_values("start_time_utc").reset_index(drop=True)
+    return as_numbers(g, [c for c in order if c not in (*KEYS, *TIME_COLUMNS)])

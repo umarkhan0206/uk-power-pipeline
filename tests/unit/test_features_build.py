@@ -163,3 +163,16 @@ def test_build_refuses_days_without_a_demand_forecast() -> None:
     raw = build.RawTables(demand, empty, empty, empty, empty, empty, empty, empty)
     with pytest.raises(ValueError, match="no demand forecast"):
         build.build_features(raw, CFG, [date(2026, 2, 1)])
+
+
+def test_a_blank_in_an_integer_column_still_gives_numbers() -> None:
+    frame = pd.DataFrame({"key": ["a", "b"], "demand": pd.Series([27000, None], dtype=object)})
+    got = build.as_numbers(frame, ["demand"])
+    assert got["demand"].dtype == float and got["demand"].isna().tolist() == [False, True]
+    assert got["key"].tolist() == ["a", "b"]
+
+
+def test_as_numbers_refuses_text_that_is_not_a_number() -> None:
+    frame = pd.DataFrame({"demand": ["27000", "oops"]})
+    with pytest.raises(ValueError):
+        build.as_numbers(frame, ["demand"])

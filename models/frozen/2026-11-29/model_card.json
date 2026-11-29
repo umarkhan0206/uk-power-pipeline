@@ -1,0 +1,114 @@
+{
+  "freeze_day": "2026-11-29",
+  "created_at_utc": "2026-11-29T01:55:10+00:00",
+  "git_commit": "01b4924a41c961e81ee9303709b8a456db7048d4",
+  "git_code_changed_since_commit": false,
+  "lightgbm_version": "4.7.0",
+  "pandas_version": "3.1.0",
+  "training": {
+    "first_day": "2024-10-01",
+    "last_label_day": "2026-11-27",
+    "half_hours_learned_from": 37586,
+    "label_run_types": {
+      "RF": 17328,
+      "R3": 10272,
+      "R2": 4800,
+      "R1": 3168,
+      "SF": 1202,
+      "II": 816,
+      "BM": 240
+    },
+    "placeholder_zeros_blanked": 0
+  },
+  "settings": {
+    "label_gap_days": 2,
+    "profile_days": 28,
+    "lightgbm": {
+      "learning_rate": 0.05,
+      "num_leaves": 31,
+      "min_child_samples": 50,
+      "feature_fraction": 0.8,
+      "bagging_fraction": 0.8,
+      "lambda_l2": 1.0,
+      "max_rounds": 3000,
+      "early_stopping_rounds": 100,
+      "validation_days": 28,
+      "seed": 42
+    }
+  },
+  "features": [
+    "uk_hour",
+    "fc_national_demand_mw",
+    "fc_transmission_demand_mw",
+    "fc_demand_age_h",
+    "fc_wind_mw",
+    "w100_wind_off_hornsea",
+    "w100_wind_off_dogger",
+    "w100_wind_off_eastanglia",
+    "w100_wind_off_seagreen",
+    "w100_wind_off_moray",
+    "w100_wind_on_scotland",
+    "cloud_solar_cambs",
+    "cloud_solar_kent",
+    "cloud_solar_somerset",
+    "temp_temp_london",
+    "temp_temp_birmingham",
+    "temp_temp_manchester",
+    "rad_solar_cambs",
+    "rad_solar_kent",
+    "rad_solar_somerset",
+    "weather_run_age_h",
+    "w100_mean",
+    "rad_mean",
+    "cloud_mean",
+    "temp_mean",
+    "price_lag3",
+    "price_lag7",
+    "demand_lag2",
+    "wind_actual_lag2",
+    "price_d3_mean",
+    "price_d3_min",
+    "price_d3_max",
+    "price_d3_count",
+    "day_of_week",
+    "is_weekend",
+    "month",
+    "mid_lag2",
+    "mid_7d_mean",
+    "mid_7d_count",
+    "mid_7d_profile",
+    "typical_28d"
+  ],
+  "models": {
+    "lgbm_q10": {
+      "file": "lgbm_q10.txt",
+      "level": 0.1,
+      "trees": 486,
+      "sha256": "4aed3ee25ee77c3bea9e058b0b2cbf2b34da71652064c990675a6f6ff937033a"
+    },
+    "lgbm_q25": {
+      "file": "lgbm_q25.txt",
+      "level": 0.25,
+      "trees": 22,
+      "sha256": "bb837957adf811be2f9dd8e22e4e6474ecf6f71cd6ca3963760664fc202c89e3"
+    },
+    "lgbm_q50": {
+      "file": "lgbm_q50.txt",
+      "level": 0.5,
+      "trees": 61,
+      "sha256": "54906104c475e775f78a50bf9831328a2aae6c4b720bed65c43de376aa8d733e"
+    },
+    "lgbm_q75": {
+      "file": "lgbm_q75.txt",
+      "level": 0.75,
+      "trees": 172,
+      "sha256": "5eddfdb21c3b26015808f66eae6015ecb2172445d1c384a1d1a1c0ff939d5b97"
+    },
+    "lgbm_q90": {
+      "file": "lgbm_q90.txt",
+      "level": 0.9,
+      "trees": 104,
+      "sha256": "41bfb857ae2d7ab8b0fb4d1583143b6dd958450fc254fa56f4b716f2d80a3163"
+    }
+  }
+}

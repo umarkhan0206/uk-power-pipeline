@@ -1,0 +1,74 @@
+# The forward test: every morning, forecast tomorrow with the frozen model and commit it.
+#
+# Two runs, in UK time (GitHub follows the clock change): 09:23, after Elexon's demand
+# forecast for tomorrow is complete (main issue at about 08:45, first ten half hours updated
+# at about 09:16), and 09:49, which sees the same issues the backtest used (09:46 update).
+# The official forecast for a day is the latest run that finished before 10:00 UK; a run
+# after 10:00 is saved but marked late and never counts. GitHub can delay or drop scheduled
+# runs, which is why there are two.
+#
+# The commit time on GitHub is the public proof that each forecast came before the prices.
+# A manual run (Run workflow) is practice: saved in live/practice, which is not committed.
+name: live forecast
+
+on:
+  schedule:
+    - cron: "23 9 * * *"
+      timezone: "Europe/London"
+    - cron: "49 9 * * *"
+      timezone: "Europe/London"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: live-forecast
+  cancel-in-progress: false
+
+jobs:
+  forecast:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v5
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install the project, with the LightGBM version the model was frozen with
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[model]"
+          frozen=$(python -c "import json, pathlib; f = sorted(pathlib.Path('models/frozen').glob('*/model_card.json'))[-1]; print(json.loads(f.read_text())['lightgbm_version'])")
+          pip install "lightgbm==${frozen}"
+
+      - name: Forecast tomorrow
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            python -m ukpower.live.forecast --practice
+          else
+            python -m ukpower.live.forecast
+          fi
+
+      - name: Commit the forecast
+        if: github.event_name == 'schedule'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add live/forecasts
+          if git diff --cached --quiet; then
+            echo "Nothing new to commit"
+            exit 0
+          fi
+          git commit -m "Live forecast: $(git diff --cached --name-only | grep -m1 -o '20[0-9-]*/[0-9TZ]*' )"
+          for attempt in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep 10
+          done
+          exit 1

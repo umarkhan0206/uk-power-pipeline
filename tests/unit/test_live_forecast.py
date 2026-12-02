@@ -147,5 +147,7 @@ def test_a_skipped_day_saves_only_its_record_and_runs_are_never_overwritten(
     record = json.loads(json_path.read_text(encoding="utf-8"))
     assert csv_path is None and record["skipped"] is True and record["late"] is False
     assert record["problems"] == ["no wind forecast"]
+    assert record["lightgbm_version"] == lgb.__version__
+    assert record["lightgbm_version_frozen_with"] == lgb.__version__
     with pytest.raises(FileExistsError):
         live.save(outcome, tmp_path / "out")

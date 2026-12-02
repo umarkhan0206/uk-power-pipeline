@@ -291,6 +291,8 @@ def save(outcome: Outcome, folder: Path) -> tuple[Path | None, Path]:
         "model": outcome.model.folder.name,
         "model_card_sha256": hashlib.sha256(card_file.read_bytes()).hexdigest(),
         "code_commit": git_output("rev-parse", "HEAD"),
+        "lightgbm_version": lgb.__version__,
+        "lightgbm_version_frozen_with": outcome.model.card.get("lightgbm_version"),
         **outcome.notes,
     }
     if outcome.forecast is not None:

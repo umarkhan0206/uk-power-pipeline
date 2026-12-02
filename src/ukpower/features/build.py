@@ -343,7 +343,7 @@ def build_features(
     # 4. Calendar (UK time; day_of_week 1 = Sunday, 7 = Saturday, as in Spark)
     local = g["start_time_utc"].dt.tz_convert(cfg.tz)
     g["uk_hour"] = local.dt.hour + local.dt.minute / 60
-    g["day_of_week"] = (local.dt.dayofweek + 1) % 7 + 1
+    g["day_of_week"] = (local.dt.day_of_week + 1) % 7 + 1
     g["is_weekend"] = g["day_of_week"].isin([1, 7]).astype(int)
     g["month"] = local.dt.month
 

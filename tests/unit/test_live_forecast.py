@@ -79,7 +79,9 @@ def test_a_complete_day_has_no_problems() -> None:
 
 
 def test_missing_half_hours_a_missing_input_or_typical_price_skip_the_day() -> None:
-    assert "47 half hours built, 48 expected" in live.problems_with(rows(47), D, SETTINGS)
+    assert live.problems_with(rows(47), D, SETTINGS)[0].startswith(
+        "47 half hours built, 48 expected"
+    )
     no_weather = rows().assign(w100_mean=np.nan, rad_mean=np.nan, cloud_mean=np.nan,
                                temp_mean=np.nan)  # fmt: skip
     assert live.problems_with(no_weather, D, SETTINGS) == ["no weather forecast for the day"]

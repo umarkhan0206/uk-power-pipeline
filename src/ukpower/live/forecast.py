@@ -125,7 +125,7 @@ def history_labels(raw_settled: pd.DataFrame, settings: Settings) -> pd.DataFram
     local = pd.Series(pd.to_datetime(starts, utc=True), index=labels.index).dt.tz_convert(tz)
     return labels.assign(
         uk_hour=local.dt.hour + local.dt.minute / 60,
-        is_weekend=(local.dt.dayofweek >= 5).astype(int),
+        is_weekend=(local.dt.day_of_week >= 5).astype(int),
     )
 
 
@@ -148,7 +148,10 @@ def problems_with(rows: pd.DataFrame, target_day: date, settings: Settings) -> l
     expected = settlement_periods_in_day(target_day, settings.tz)
     periods = sorted(rows["settlement_period"].astype(int))
     if periods != list(range(1, expected + 1)):
-        problems.append(f"{len(periods)} half hours built, {expected} expected")
+        problems.append(
+            f"{len(periods)} half hours built, {expected} expected (the day ahead demand forecast "
+            "defines the rows; its main issue is published at about 08:45 UK the day before)"
+        )
     for name, columns in WHOLE_DAY_INPUTS.items():
         if rows[columns].isna().all().all():
             problems.append(f"no {name} for the day")

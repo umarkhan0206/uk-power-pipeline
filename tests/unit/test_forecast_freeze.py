@@ -128,7 +128,7 @@ def test_the_code_changed_flag_only_looks_at_code_and_settings(
         calls.append(args)
         return ""
 
-    monkeypatch.setattr(freeze, "_git", fake_git)
+    monkeypatch.setattr(freeze, "git_output", fake_git)
     models = [freeze.FrozenModel("lgbm_q50", 0.5, tiny_model(["a", PROFILE]))]
     frame = pd.DataFrame(
         {"settlement_date": pd.to_datetime(["2026-01-01"]), "target_price": [1.0], PROFILE: [1.0]}

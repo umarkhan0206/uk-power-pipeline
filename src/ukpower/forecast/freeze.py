@@ -128,7 +128,8 @@ def train(frame: pd.DataFrame, cfg: ForecastSettings) -> list[FrozenModel]:
     return out
 
 
-def _git(*args: str) -> str:
+def git_output(*args: str) -> str:
+    """A git command's output in the project folder, or "unknown" if git is unavailable."""
     try:
         result = subprocess.run(  # noqa: S603 - fixed git command, no user input
             ["git", *args],  # noqa: S607 - git from PATH, as in any developer setup
@@ -158,8 +159,8 @@ def save(
     if folder.exists():
         raise FileExistsError(f"{folder} already exists: a frozen model is never overwritten")
     # Read git before writing anything, so the new files are not counted as changes.
-    commit = _git("rev-parse", "HEAD")
-    changed = _git("status", "--porcelain", "--untracked-files=no", "--", *CODE_PATHS)
+    commit = git_output("rev-parse", "HEAD")
+    changed = git_output("status", "--porcelain", "--untracked-files=no", "--", *CODE_PATHS)
     folder.mkdir(parents=True)
     frame = data.frame
     learnable = frame[TARGET].notna() & frame[PROFILE].notna()

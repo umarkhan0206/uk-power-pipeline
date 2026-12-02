@@ -25,3 +25,5 @@ mlruns/
 .vscode/
 Thumbs.db
 .DS_Store
+# Live forecast practice runs and replays are tests, not forecasts
+live/practice/

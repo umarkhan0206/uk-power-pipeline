@@ -53,6 +53,9 @@ class ElexonAsOfForecast(Source):
 
     #: Forecasts as of a past decision time never change, so there is nothing to refetch.
     refetch_recent = False
+    #: The live forecast runs before the decision time: it sets this to "now", so no issue
+    #: published after the run can be asked for. None means the decision time itself.
+    as_of_cap: datetime | None = None
 
     def latest_available_day(self, now: datetime, tz: ZoneInfo) -> date:
         return latest_forecast_day(now, self._decision_local, self._tz)
@@ -80,8 +83,11 @@ class ElexonAsOfForecast(Source):
         return slots
 
     def requests_for_day(self, day: date) -> list[SourceRequest]:
-        """The first request: the forecast as it stood at the decision time."""
-        return [self._request(day, decision_time_utc(day, self._decision_local, self._tz))]
+        """The first request: the forecast as it stood at the decision time (or the cap)."""
+        as_of = decision_time_utc(day, self._decision_local, self._tz)
+        if self.as_of_cap is not None:
+            as_of = min(as_of, self.as_of_cap)
+        return [self._request(day, as_of)]
 
     def check_records(self, records: list[dict[str, Any]]) -> None:
         """Source specific checks. Override to add more."""

@@ -1,11 +1,14 @@
 # The forward test: every morning, forecast tomorrow with the frozen model and commit it.
 #
-# Two runs, in UK time (GitHub follows the clock change): 09:23, after Elexon's demand
-# forecast for tomorrow is complete (main issue at about 08:45, first ten half hours updated
-# at about 09:16), and 09:49, which sees the same issues the backtest used (09:46 update).
-# The official forecast for a day is the latest run that finished before 10:00 UK; a run
-# after 10:00 is saved but marked late and never counts. GitHub can delay or drop scheduled
-# runs, which is why there are two.
+# Two runs a day at 09:23 and 09:49 UK time: 09:23 is after Elexon's demand forecast for
+# tomorrow is complete (main issue at about 08:45, first ten half hours updated at about
+# 09:16); 09:49 sees the same issues the backtest used (09:46 update). The official forecast
+# for a day is the latest run that finished before 10:00 UK; a run after 10:00 is saved but
+# marked late and never counts. GitHub can delay or drop scheduled runs, so there are two.
+#
+# Schedules are in UTC (the timezone field was tried first, but no scheduled run fired). UK
+# time is UTC in winter and UTC+1 in summer, so the job is scheduled at both 08:xx and 09:xx
+# UTC and the first step only lets runs between 09:05 and 10:00 UK time go ahead.
 #
 # The commit time on GitHub is the public proof that each forecast came before the prices.
 # A manual run (Run workflow) is practice: saved in live/practice, which is not committed.
@@ -13,10 +16,10 @@ name: live forecast
 
 on:
   schedule:
-    - cron: "23 9 * * *"
-      timezone: "Europe/London"
-    - cron: "49 9 * * *"
-      timezone: "Europe/London"
+    - cron: "23 8 * * *"   # 09:23 UK in summer
+    - cron: "49 8 * * *"   # 09:49 UK in summer
+    - cron: "23 9 * * *"   # 09:23 UK in winter
+    - cron: "49 9 * * *"   # 09:49 UK in winter
   workflow_dispatch:
 
 permissions:
@@ -31,10 +34,24 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
+      - name: Go ahead only between 09:05 and 10:00 UK time
+        id: window
+        run: |
+          uk=$(TZ=Europe/London date +%H%M)
+          echo "UK time now: ${uk}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || { [ "$uk" -ge 0905 ] && [ "$uk" -lt 1000 ]; }; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            echo "Outside 09:05 to 10:00 UK: this schedule is for the other season, nothing to do."
+          fi
+
       - name: Check out the code
+        if: steps.window.outputs.go == 'true'
         uses: actions/checkout@v5
 
       - name: Set up Python 3.11
+        if: steps.window.outputs.go == 'true'
         uses: actions/setup-python@v6
         with:
           python-version: "3.11"
@@ -42,6 +59,7 @@ jobs:
           cache-dependency-path: pyproject.toml
 
       - name: Install the project, with the LightGBM version the model was frozen with
+        if: steps.window.outputs.go == 'true'
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[model]"
@@ -49,6 +67,7 @@ jobs:
           pip install "lightgbm==${frozen}"
 
       - name: Forecast tomorrow
+        if: steps.window.outputs.go == 'true'
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             python -m ukpower.live.forecast --practice
@@ -57,7 +76,7 @@ jobs:
           fi
 
       - name: Commit the forecast
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' && steps.window.outputs.go == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

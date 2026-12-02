@@ -17,7 +17,11 @@ a file that does not match.
 ## Each morning
 
 `.github/workflows/live_forecast.yml` runs `python -m ukpower.live.forecast` at 09:23 and
-09:49 UK time and commits two files per run to `live/forecasts/<day>/`:
+09:49 UK time and commits two files per run to `live/forecasts/<day>/`. GitHub schedules are
+in UTC, so the job is scheduled at both 08:xx and 09:xx UTC and its first step only lets a
+run go ahead between 09:05 and 10:00 UK time (summer and winter). The first version used
+GitHub's timezone setting instead, and no scheduled run fired on 2 December 2026, so the
+forward test starts with the first forecast this version commits.
 
 * `<run>.csv`: per half hour, the median the battery plans on, the five levels, the 28 day
   typical price and the battery plan (MWh, positive = sell)

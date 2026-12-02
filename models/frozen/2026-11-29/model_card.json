@@ -1,8 +1,8 @@
 {
   "freeze_day": "2026-11-29",
-  "created_at_utc": "2026-11-29T02:06:27+00:00",
-  "git_commit": "7047b83c154b310d698c9121d2332e5f251a03b1",
-  "git_code_changed_since_commit": true,
+  "created_at_utc": "2026-12-02T00:51:42+00:00",
+  "git_commit": "a765ecd102059bc1e7058bd7304d3a12903f178b",
+  "git_code_changed_since_commit": false,
   "lightgbm_version": "4.7.0",
   "pandas_version": "3.1.0",
   "training": {

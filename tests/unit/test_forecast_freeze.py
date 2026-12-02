@@ -117,3 +117,27 @@ def test_saved_files_use_linux_line_endings_so_fingerprints_match_git(tmp_path: 
     card = json.loads((folder / "model_card.json").read_text(encoding="utf-8"))
     assert b"\r" not in model_bytes and b"\r" not in (folder / "model_card.json").read_bytes()
     assert card["models"]["lgbm_q50"]["sha256"] == hashlib.sha256(model_bytes).hexdigest()
+
+
+def test_the_code_changed_flag_only_looks_at_code_and_settings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = []
+
+    def fake_git(*args: str) -> str:
+        calls.append(args)
+        return ""
+
+    monkeypatch.setattr(freeze, "_git", fake_git)
+    models = [freeze.FrozenModel("lgbm_q50", 0.5, tiny_model(["a", PROFILE]))]
+    frame = pd.DataFrame(
+        {"settlement_date": pd.to_datetime(["2026-01-01"]), "target_price": [1.0], PROFILE: [1.0]}
+    )
+    data = freeze.TrainingData(frame=frame, placeholder_zeros=0, run_types={})
+    folder = freeze.save(
+        models, data, ForecastSettings(), date(2026, 11, 29), date(2026, 11, 27), tmp_path / "f"
+    )
+    status = next(c for c in calls if c[0] == "status")
+    assert status[-len(freeze.CODE_PATHS) :] == freeze.CODE_PATHS and "models" not in status
+    card = json.loads((folder / "model_card.json").read_text(encoding="utf-8"))
+    assert card["git_code_changed_since_commit"] is False

@@ -44,6 +44,8 @@ logger = logging.getLogger(__name__)
 EARLY_RUNS = ("BM", "II")
 ZERO = 0.005
 FROZEN_DIR = PROJECT_ROOT / "models" / "frozen"
+#: What can change a model: code, settings and dependencies (not the models folder itself).
+CODE_PATHS = ("src", "config", "scripts", "pyproject.toml")
 
 
 @dataclass(frozen=True)
@@ -157,7 +159,7 @@ def save(
         raise FileExistsError(f"{folder} already exists: a frozen model is never overwritten")
     # Read git before writing anything, so the new files are not counted as changes.
     commit = _git("rev-parse", "HEAD")
-    changed = _git("status", "--porcelain", "--untracked-files=no")
+    changed = _git("status", "--porcelain", "--untracked-files=no", "--", *CODE_PATHS)
     folder.mkdir(parents=True)
     frame = data.frame
     learnable = frame[TARGET].notna() & frame[PROFILE].notna()

@@ -16,12 +16,16 @@ a file that does not match.
 
 ## Each morning
 
-`.github/workflows/live_forecast.yml` runs `python -m ukpower.live.forecast` at 09:23 and
-09:49 UK time and commits two files per run to `live/forecasts/<day>/`. GitHub schedules are
-in UTC, so the job is scheduled at both 08:xx and 09:xx UTC and its first step only lets a
-run go ahead between 09:05 and 10:00 UK time (summer and winter). The first version used
-GitHub's timezone setting instead, and no scheduled run fired on 2 December 2026, so the
-forward test starts with the first forecast this version commits.
+`.github/workflows/live_forecast.yml` runs `python -m ukpower.live.forecast` twice each
+morning and commits two files per run to `live/forecasts/<day>/`. Its first step only lets a
+run go ahead between 09:05 and 10:00 UK time, however the run was started.
+
+What starts it: GitHub's own scheduler never fired for this repository (not with its
+timezone setting on 2 December 2026, nor in UTC every 15 minutes overnight to 3 December),
+so the main trigger is external. cron-job.org calls GitHub's workflow_dispatch API at 09:20
+and 09:47 UK time with mode "live", using a token that can only start workflows in this
+repository. The UTC schedules stay in the workflow as a backup. The forward test starts with
+the first forecast committed this way.
 
 * `<run>.csv`: per half hour, the median the battery plans on, the five levels, the 28 day
   typical price and the battery plan (MWh, positive = sell)
@@ -31,11 +35,11 @@ forward test starts with the first forecast this version commits.
 Inputs are requested as of the run time, never later, and built with the same code that
 reproduces Gold exactly (`scripts/check_feature_parity.py`).
 
-Why 09:23 and 09:49: Elexon publishes the day ahead demand forecast in two parts, the main
+Why about 09:20 and 09:47: Elexon publishes the day ahead demand forecast in two parts, the main
 issue (half hours 11 to 48) at about 08:45 UK (on 789 of 790 days, latest 09:02) and the first
-ten half hours every 30 minutes. A run before about 09:05 is always skipped. The 09:49 run
-sees the same issues the backtest used; the 09:23 run is a backup in case GitHub delays or
-drops the later one.
+ten half hours every 30 minutes. A run before about 09:05 is always skipped. The later run
+sees the same issues the backtest used (the 09:46 update); the earlier one is a backup in
+case the later one is delayed or fails.
 
 ## Rules for scoring
 
@@ -57,5 +61,5 @@ drops the later one.
 
 ## Practice runs
 
-`python -m ukpower.live.forecast --practice` (and a manual run of the workflow) saves to
-`live/practice/`, which git ignores. Practice runs are never part of the forward test.
+`python -m ukpower.live.forecast --practice` (and Run workflow by hand, which defaults to
+practice) saves to `live/practice/`, which git ignores. Practice runs are never part of the forward test.

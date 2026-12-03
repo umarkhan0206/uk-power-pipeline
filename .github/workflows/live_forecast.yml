@@ -6,12 +6,15 @@
 # for a day is the latest run that finished before 10:00 UK; a run after 10:00 is saved but
 # marked late and never counts. GitHub can delay or drop scheduled runs, so there are two.
 #
-# Schedules are in UTC (the timezone field was tried first, but no scheduled run fired). UK
-# time is UTC in winter and UTC+1 in summer, so the job is scheduled at both 08:xx and 09:xx
-# UTC and the first step only lets runs between 09:05 and 10:00 UK time go ahead.
+# Triggers. GitHub's own scheduler never fired for this repository (not with the timezone
+# field on 2 December 2026, nor in UTC every 15 minutes overnight), so the main trigger is
+# external: cron-job.org calls the workflow_dispatch API at 09:20 and 09:47 UK time with
+# mode "live", using a token that can only start workflows in this repository. The UTC
+# schedules below stay as a backup. Whatever starts a run, the first step only lets it go
+# ahead between 09:05 and 10:00 UK time.
 #
 # The commit time on GitHub is the public proof that each forecast came before the prices.
-# A manual run (Run workflow) is practice: saved in live/practice, which is not committed.
+# Run workflow by hand defaults to practice: saved in live/practice, which is not committed.
 name: live forecast
 
 on:
@@ -20,8 +23,13 @@ on:
     - cron: "49 8 * * *"   # 09:49 UK in summer
     - cron: "23 9 * * *"   # 09:23 UK in winter
     - cron: "49 9 * * *"   # 09:49 UK in winter
-    - cron: "*/15 * * * *"   # TEMPORARY test, remove tomorrow
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "practice (saved, never committed) or live (part of the forward test)"
+        type: choice
+        options: [practice, live]
+        default: practice
 
 permissions:
   contents: write
@@ -40,11 +48,11 @@ jobs:
         run: |
           uk=$(TZ=Europe/London date +%H%M)
           echo "UK time now: ${uk}"
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || { [ "$uk" -ge 0905 ] && [ "$uk" -lt 1000 ]; }; then
+          if [ "${{ inputs.mode }}" = "practice" ] || { [ "$uk" -ge 0905 ] && [ "$uk" -lt 1000 ]; }; then
             echo "go=true" >> "$GITHUB_OUTPUT"
           else
             echo "go=false" >> "$GITHUB_OUTPUT"
-            echo "Outside 09:05 to 10:00 UK: this schedule is for the other season, nothing to do."
+            echo "Outside 09:05 to 10:00 UK: nothing to do (a schedule for the other season, or too late)."
           fi
 
       - name: Check out the code
@@ -70,14 +78,14 @@ jobs:
       - name: Forecast tomorrow
         if: steps.window.outputs.go == 'true'
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "${{ inputs.mode }}" = "practice" ]; then
             python -m ukpower.live.forecast --practice
           else
             python -m ukpower.live.forecast
           fi
 
       - name: Commit the forecast
-        if: github.event_name == 'schedule' && steps.window.outputs.go == 'true'
+        if: steps.window.outputs.go == 'true' && inputs.mode != 'practice'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

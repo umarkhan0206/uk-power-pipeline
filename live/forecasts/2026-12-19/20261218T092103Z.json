@@ -1,0 +1,21 @@
+{
+  "target_day": "2026-12-19",
+  "run_at_utc": "2026-12-18T09:21:03+00:00",
+  "decision_time_utc": "2026-12-18T10:00:00+00:00",
+  "late": false,
+  "mode": "live",
+  "skipped": false,
+  "problems": [],
+  "model": "2026-11-29",
+  "model_card_sha256": "5633b911eaea57c14a605fa0af2938208ed7844d929eb2193f5cce0422fa006f",
+  "code_commit": "70c536ae3bee9de417ce1621a82c7136bb8206ee",
+  "lightgbm_version": "4.7.0",
+  "lightgbm_version_frozen_with": "4.7.0",
+  "fetch_failures": [],
+  "blank_inputs": {
+    "fc_national_demand_mw": 10
+  },
+  "weather_run_age_h": 10.0,
+  "demand_forecast_age_h": 0.73,
+  "planned_mwh_sold": 2.756
+}

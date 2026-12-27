@@ -82,12 +82,14 @@ class ElexonAsOfForecast(Source):
             current += self.resolution
         return slots
 
+    def as_of(self, day: date) -> datetime:
+        """The moment the forecast is wanted as of: the decision time, or the cap if earlier."""
+        as_of = decision_time_utc(day, self._decision_local, self._tz)
+        return as_of if self.as_of_cap is None else min(as_of, self.as_of_cap)
+
     def requests_for_day(self, day: date) -> list[SourceRequest]:
         """The first request: the forecast as it stood at the decision time (or the cap)."""
-        as_of = decision_time_utc(day, self._decision_local, self._tz)
-        if self.as_of_cap is not None:
-            as_of = min(as_of, self.as_of_cap)
-        return [self._request(day, as_of)]
+        return [self._request(day, self.as_of(day))]
 
     def check_records(self, records: list[dict[str, Any]]) -> None:
         """Source specific checks. Override to add more."""
@@ -185,3 +187,68 @@ class ElexonWindForecast(ElexonAsOfForecast):
     name = "elexon_wind_forecast"
     path = "/forecast/generation/wind/history"
     resolution = timedelta(hours=1)
+
+
+class ElexonPublishWindowDataset(ElexonAsOfForecast):
+    """A raw Elexon dataset, read as every issue published in the hours before the as of time.
+
+    Since 18 December 2026 the day ahead demand forecast endpoint (ElexonDemandForecast)
+    returns a blank national demand, so the live forecast reads the two datasets behind it,
+    NDF and TSDF. Checked by scripts/check_ndf_dataset.py: on 12 past days every issue the
+    model was trained on is in these datasets with exactly the same value (docs/data_sources.md).
+    The feature builder picks the newest issue per half hour published by the decision.
+    """
+
+    #: Elexon allows at most one day of publish times per request; the issues that count are
+    #: all published on the morning before the decision.
+    window = timedelta(hours=23)
+    #: The value field of these datasets.
+    value_field = "demand"
+
+    def requests_for_day(self, day: date) -> list[SourceRequest]:
+        as_of = self.as_of(day)
+        return [
+            SourceRequest(
+                partition=day.isoformat(),
+                url=f"{self._base_url}{self.path}",
+                params={
+                    "publishDateTimeFrom": (as_of - self.window).strftime(ISO_UTC),
+                    "publishDateTimeTo": as_of.strftime(ISO_UTC),
+                    "format": "json",
+                },
+            )
+        ]
+
+    def validate(self, request: SourceRequest, payload: Any) -> int:  # noqa: ANN401
+        records = require_data_list(payload)
+        until = parse_utc(str(request.params["publishDateTimeTo"]))
+        for record in records:
+            missing = {"publishTime", "settlementDate", "settlementPeriod", "startTime",
+                       self.value_field} - record.keys()  # fmt: skip
+            if missing:
+                raise ResponseValidationError(f"{self.name}: records missing {sorted(missing)}")
+            if parse_utc(str(record["publishTime"])) > until:
+                raise ResponseValidationError(
+                    f"{self.name}: leakage, issue published {record['publishTime']} after {until}"
+                )
+        return len(records)
+
+    def fetch_day(self, client: HttpClient, day: date) -> list[FetchedResponse]:
+        """One request per day: the window already holds every issue that can count."""
+        return Source.fetch_day(self, client, day)
+
+
+class ElexonNationalDemandForecast(ElexonPublishWindowDataset):
+    """National demand forecast (NDF), every issue. Half hourly."""
+
+    name = "elexon_ndf"
+    path = "/datasets/NDF"
+    resolution = timedelta(minutes=30)
+
+
+class ElexonTransmissionDemandForecast(ElexonPublishWindowDataset):
+    """Transmission system demand forecast (TSDF), every issue, national boundary. Half hourly."""
+
+    name = "elexon_tsdf"
+    path = "/datasets/TSDF"
+    resolution = timedelta(minutes=30)

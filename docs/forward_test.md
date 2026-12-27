@@ -59,6 +59,25 @@ case the later one is delayed or fails.
 6. Results are reported every month, including the bad ones. The model is not retrained or
    adjusted during the test. Any change would start a new, separately reported forward test.
 
+## Changes during the test
+
+**28 December 2026: demand forecast source.** From 18 December Elexon's combined day ahead
+demand endpoint returned a blank national demand, so 20 to 28 December (9 days) were skipped,
+as rule 2 requires; 19 December was forecast with 10 of 48 national demand values blank, as
+single blanks are allowed. The pipeline now reads the same forecasts from Elexon's NDF and
+TSDF datasets. Before switching it was checked that both hold exactly the values the model
+was trained on (12 past days, 0 MW difference), that both are published in time, and that the
+switch cannot change a forecast: replaying 29 November from the same issues written both ways
+gives identical forecasts in every half hour. The model, its settings and the scoring rules
+did not change.
+
+One input is not quite as in training. NESO now issues the national demand forecast for the
+whole day every 30 minutes, so half hours 11 to 48 use an issue from about 09:43 UK where
+training used one from about 08:45: a fresher forecast, still published before the decision.
+The forecast age input is taken from the TSDF issue, which kept the old timing. The median
+model, which the battery plans on, does not use that input at all (0 splits); the four range
+models give it at most 0.47% of their gain.
+
 ## Practice runs
 
 `python -m ukpower.live.forecast --practice` (and Run workflow by hand, which defaults to

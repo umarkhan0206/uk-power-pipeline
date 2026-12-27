@@ -108,6 +108,36 @@ def forecast_asof(raw: pd.DataFrame, cfg: FeatureSettings) -> pd.DataFrame:
     )
 
 
+def demand_forecast_asof(raw: RawTables, cfg: FeatureSettings) -> pd.DataFrame:
+    """The day ahead demand forecast as known at the decision, from whichever source exists.
+
+    Past days: the combined endpoint (NDF and TSDF in one record), as Gold was built.
+    Since 18 December 2026 that endpoint returns a blank national demand, so the live forecast
+    reads the NDF and TSDF datasets instead, each as known at the decision. On 12 past days
+    their values match the combined endpoint exactly (scripts/check_ndf_dataset.py). The
+    forecast age comes from the TSDF issue, which kept the old timing (main issue about 08:45
+    UK), so that input means what it meant in training; national demand is fresher than that.
+    """
+    if raw.ndf.empty and raw.tsdf.empty:
+        return forecast_asof(raw.demand_forecast, cfg)
+    national = forecast_asof(raw.ndf.rename(columns={"demand": "nationalDemand"}), cfg)
+    tsdf = raw.tsdf
+    if "boundary" in tsdf.columns:
+        tsdf = tsdf[tsdf["boundary"] == "N"]
+    transmission = forecast_asof(tsdf.rename(columns={"demand": "transmissionSystemDemand"}), cfg)
+    keep = [*KEYS, "start_time_utc", "decision_time_utc"]
+    merged = transmission[[*keep, "age_at_decision_hours", "transmissionSystemDemand"]].merge(
+        national[[*keep, "nationalDemand"]],
+        on=KEYS,
+        how="outer",
+        suffixes=("", "_ndf"),
+        validate="one_to_one",
+    )
+    for column in ("start_time_utc", "decision_time_utc"):
+        merged[column] = merged[column].fillna(merged.pop(f"{column}_ndf"))
+    return merged
+
+
 # Silver: latest version of measured data (03_silver cells 0 and 2)
 def system_prices(raw: pd.DataFrame) -> pd.DataFrame:
     """Feed price per half hour, newest version, with when that version was published."""
@@ -303,7 +333,7 @@ def build_features(
         ValueError: if the demand forecast, which defines the rows, has nothing for the days.
     """
     # 1. Backbone: every half hour with a demand forecast, plus the wind forecast
-    dem = forecast_asof(raw.demand_forecast, cfg)
+    dem = demand_forecast_asof(raw, cfg)
     if days is not None:
         dem = dem[dem["settlement_date"].isin(pd.to_datetime(days))]
     if dem.empty:

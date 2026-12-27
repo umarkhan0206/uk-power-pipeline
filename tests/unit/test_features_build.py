@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 from datetime import date, time
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -176,3 +178,77 @@ def test_as_numbers_refuses_text_that_is_not_a_number() -> None:
     frame = pd.DataFrame({"demand": ["27000", "oops"]})
     with pytest.raises(ValueError):
         build.as_numbers(frame, ["demand"])
+
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+
+
+def combined_issues() -> pd.DataFrame:
+    """Three real issues of the combined endpoint for 5 October 2026, as landed."""
+    parts = []
+    for path in sorted(FIXTURES.glob("elexon_demand_forecast_2026-10-05_asof_*.json")):
+        part = pd.DataFrame(json.loads(path.read_text(encoding="utf-8"))["data"])
+        parts.append(part.assign(_partition_day=pd.Timestamp("2026-10-05"), _fetched_at=FETCHED))
+    return pd.concat(parts, ignore_index=True)
+
+
+def as_dataset(combined: pd.DataFrame, value: str, name: str) -> pd.DataFrame:
+    """The same issues in the NDF or TSDF dataset shape (one value, called demand)."""
+    out = combined.drop(columns=["nationalDemand", "transmissionSystemDemand"])
+    return out.assign(demand=combined[value], dataset=name)
+
+
+def tables(demand: pd.DataFrame, ndf: pd.DataFrame, tsdf: pd.DataFrame) -> build.RawTables:
+    empty = pd.DataFrame()
+    return build.RawTables(demand, *[empty] * 7, ndf=ndf, tsdf=tsdf)
+
+
+def test_the_datasets_give_exactly_what_the_combined_endpoint_gave() -> None:
+    combined = combined_issues()
+    cfg = build.FeatureSettings.from_settings(load_settings())
+    old = build.demand_forecast_asof(tables(combined, pd.DataFrame(), pd.DataFrame()), cfg)
+    new = build.demand_forecast_asof(
+        tables(
+            pd.DataFrame(),
+            as_dataset(combined, "nationalDemand", "NDF"),
+            as_dataset(combined, "transmissionSystemDemand", "TSDF"),
+        ),
+        cfg,
+    )
+    columns = ["start_time_utc", "decision_time_utc", "age_at_decision_hours",
+               "nationalDemand", "transmissionSystemDemand"]  # fmt: skip
+    old = old.set_index(build.KEYS)[columns].sort_index()
+    new = new.set_index(build.KEYS)[columns].sort_index()
+    assert len(old) == 48
+    pd.testing.assert_frame_equal(old, new, check_dtype=False)
+
+
+def test_each_dataset_uses_its_own_newest_issue_and_the_age_comes_from_tsdf() -> None:
+    def issue(published: str, value: float, boundary: str = "N") -> dict:
+        return {
+            "settlementDate": "2026-12-21", "settlementPeriod": 20, "boundary": boundary,
+            "startTime": "2026-12-21T09:30:00Z", "publishTime": published, "demand": value,
+        }  # fmt: skip
+
+    def frame(records: list[dict]) -> pd.DataFrame:
+        return pd.DataFrame(records).assign(
+            _partition_day=pd.Timestamp("2026-12-21"), _fetched_at=FETCHED
+        )
+
+    ndf = frame(
+        [
+            issue("2026-12-20T08:43:00Z", 30000),
+            issue("2026-12-20T09:43:00Z", 31000),  # newest before 10:00
+            issue("2026-12-20T10:13:00Z", 99999),  # after the decision: never used
+        ]
+    )
+    tsdf = frame(
+        [
+            issue("2026-12-20T08:45:00Z", 33000),  # newest national issue before 10:00
+            issue("2026-12-20T09:16:00Z", 1234, boundary="B1"),  # a region: ignored
+        ]
+    )
+    got = build.demand_forecast_asof(tables(pd.DataFrame(), ndf, tsdf), CFG)
+    assert got["nationalDemand"].tolist() == [31000]
+    assert got["transmissionSystemDemand"].tolist() == [33000]
+    assert got["age_at_decision_hours"].tolist() == [1.25]  # 08:45 TSDF issue, as in training

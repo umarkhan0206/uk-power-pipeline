@@ -47,7 +47,7 @@ from ukpower.forecast.ranges import QUANTILES, qcol, sort_quantiles
 from ukpower.ingestion.http_client import HttpClient
 from ukpower.ingestion.landing import LandingZone
 from ukpower.ingestion.runner import RunSummary, run
-from ukpower.ingestion.sources import build_sources
+from ukpower.ingestion.sources import build_live_demand_sources, build_sources
 from ukpower.ingestion.sources.elexon_forecasts import ElexonAsOfForecast
 from ukpower.logging_setup import setup_logging
 from ukpower.timeutils import (
@@ -75,9 +75,10 @@ WHOLE_DAY_INPUTS = {
 def input_days(settings: Settings, target_day: date) -> dict[str, list[date]]:
     """Which days of each source tomorrow's features need, relative to the target day D.
 
-    Forecasts: D itself. Feed prices: D-7 to D-3 (lags and the D-3 summary). Demand and wind
-    outturn: D-2. Traded prices: D-8 to D-2. Settled prices: the typical price window,
-    D-30 to D-3 with the default settings.
+    Forecasts: D itself (demand from the NDF and TSDF datasets since 18 December 2026, when
+    the combined endpoint started returning a blank national demand). Feed prices: D-7 to
+    D-3 (lags and the D-3 summary). Demand and wind outturn: D-2. Traded prices: D-8 to D-2.
+    Settled prices: the typical price window, D-30 to D-3 with the default settings.
     """
     cfg = settings.forecast
     newest_label = 1 + cfg.label_gap_days
@@ -87,7 +88,8 @@ def input_days(settings: Settings, target_day: date) -> dict[str, list[date]]:
         return [target_day - timedelta(days=k) for k in range(first, last - 1, -1)]
 
     return {
-        "elexon_demand_forecast": [target_day],
+        "elexon_ndf": [target_day],
+        "elexon_tsdf": [target_day],
         "elexon_wind_forecast": [target_day],
         "open_meteo_ecmwf": [target_day],
         "elexon_system_prices": span(7, 3),
@@ -100,7 +102,7 @@ def input_days(settings: Settings, target_day: date) -> dict[str, list[date]]:
 
 def fetch_inputs(settings: Settings, target_day: date, as_of: datetime, root: Path) -> RunSummary:
     """Download every input into a landing folder, asking for nothing published after as_of."""
-    sources = {s.name: s for s in build_sources(settings)}
+    sources = {s.name: s for s in [*build_sources(settings), *build_live_demand_sources(settings)]}
     landing = LandingZone(root)
     summary = RunSummary()
     with HttpClient(settings.http) as client:
@@ -236,6 +238,9 @@ def forecast_day(
     features = model.card["features"]
     blanks = rows[features].isna().sum()
     outcome.notes["blank_inputs"] = {k: int(v) for k, v in blanks[blanks > 0].items()}
+    outcome.notes["demand_forecast_source"] = (
+        "NDF and TSDF datasets" if not raw.ndf.empty or not raw.tsdf.empty else "combined endpoint"
+    )
     outcome.notes["weather_run_age_h"] = _first(rows["weather_run_age_h"])
     outcome.notes["demand_forecast_age_h"] = _first(rows["fc_demand_age_h"])
     if outcome.problems:

@@ -15,6 +15,8 @@ from ukpower.config import ForecastSettings, load_settings
 from ukpower.forecast import freeze
 from ukpower.forecast.evaluate import PROFILE
 from ukpower.forecast.models import FittedModel
+from ukpower.ingestion.sources import build_live_demand_sources
+from ukpower.ingestion.sources.base import ResponseValidationError
 from ukpower.ingestion.sources.elexon_forecasts import ElexonDemandForecast
 from ukpower.live import forecast as live
 
@@ -24,7 +26,8 @@ D = date(2026, 12, 3)
 
 def test_input_days_cover_every_window_the_features_use() -> None:
     days = live.input_days(SETTINGS, D)
-    assert days["elexon_demand_forecast"] == [D] and days["open_meteo_ecmwf"] == [D]
+    assert days["elexon_ndf"] == [D] and days["elexon_tsdf"] == [D]
+    assert days["open_meteo_ecmwf"] == [D] and "elexon_demand_forecast" not in days
     assert days["elexon_system_prices"] == [date(2026, 11, 26), *[date(2026, 11, d) for d in
                                                                   range(27, 31)]]  # fmt: skip
     assert days["elexon_demand_outturn"] == [date(2026, 12, 1)]
@@ -151,3 +154,23 @@ def test_a_skipped_day_saves_only_its_record_and_runs_are_never_overwritten(
     assert record["lightgbm_version_frozen_with"] == lgb.__version__
     with pytest.raises(FileExistsError):
         live.save(outcome, tmp_path / "out")
+
+
+def test_the_live_demand_sources_ask_for_one_day_of_issues_up_to_the_run() -> None:
+    ndf, tsdf = build_live_demand_sources(SETTINGS)
+    assert (ndf.name, tsdf.name) == ("elexon_ndf", "elexon_tsdf")
+    ndf.as_of_cap = datetime(2026, 12, 2, 9, 47, tzinfo=UTC)
+    params = ndf.requests_for_day(D)[0].params
+    assert params["publishDateTimeTo"] == "2026-12-02T09:47:00Z"
+    assert params["publishDateTimeFrom"] == "2026-12-01T10:47:00Z"  # Elexon allows 1 day at most
+
+
+def test_a_dataset_issue_after_the_run_is_refused() -> None:
+    ndf, _ = build_live_demand_sources(SETTINGS)
+    request = ndf.requests_for_day(D)[0]
+    record = {"publishTime": "2026-12-02T10:13:00Z", "settlementDate": "2026-12-03",
+              "settlementPeriod": 1, "startTime": "2026-12-03T00:00:00Z", "demand": 1}  # fmt: skip
+    with pytest.raises(ResponseValidationError, match="leakage"):
+        ndf.validate(request, {"data": [record]})
+    with pytest.raises(ResponseValidationError, match="missing"):
+        ndf.validate(request, {"data": [{"publishTime": "2026-12-02T09:13:00Z"}]})

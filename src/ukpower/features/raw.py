@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
@@ -29,6 +29,9 @@ SOURCES = {
     "generation_by_fuel": "elexon_generation_by_fuel",
     "market_index": "elexon_market_index",
     "settled_prices": "elexon_settled_prices",
+    # Since 18 December 2026 the live forecast reads these instead of demand_forecast
+    "ndf": "elexon_ndf",
+    "tsdf": "elexon_tsdf",
 }
 WEATHER_SOURCE = "open_meteo_ecmwf"
 
@@ -45,6 +48,9 @@ class RawTables:
     market_index: pd.DataFrame
     settled_prices: pd.DataFrame
     weather: pd.DataFrame
+    #: National and transmission demand forecasts as raw datasets (empty for past days).
+    ndf: pd.DataFrame = field(default_factory=pd.DataFrame)
+    tsdf: pd.DataFrame = field(default_factory=pd.DataFrame)
 
 
 def _data_files(

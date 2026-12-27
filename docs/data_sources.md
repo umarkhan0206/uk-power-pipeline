@@ -199,6 +199,28 @@ Consequences:
   Choosing the forecast for each period is repeated in Silver from the landed files
 * Use: model feature
 
+**Change on 18 December 2026.** From then on `/forecast/demand/day-ahead/history` returns a
+blank `nationalDemand` (10 of 48 half hours blank for 19 December, all 48 from 20 December).
+The live forecast skipped 20 to 28 December because of it, as its rules require. Another
+public project reported the same break. Elexon still publishes both parts as raw datasets,
+`/datasets/NDF` (national) and `/datasets/TSDF` (transmission, per boundary; `N` is used),
+queried by publish time window (at most one day per request). Checked with
+`scripts/check_ndf_dataset.py` on 27 December 2026:
+
+* **Same numbers:** on 12 past days (December 2024 to November 2026, both clock changes),
+  every issue the model was trained on is in NDF and TSDF with exactly the same value
+  (568 half hours each, largest difference 0 MW)
+* **In time:** for each skipped day, both datasets hold all 48 half hours published before
+  10:00 UK the day before
+* **New NDF timing:** NDF is now issued every 30 minutes (about :13 and :43) for the whole
+  target day, from just after midnight. Before, half hours 11 to 48 came only from one issue at
+  about 08:45 UK. TSDF kept the old timing (latest issue for most of the day about 08:45 UK)
+
+From then on the live forecast reads NDF and TSDF (`elexon_ndf`, `elexon_tsdf`, landed as
+received) and the feature builder takes the newest issue of each published by the decision.
+The forecast age comes from the TSDF issue, so it means what it meant in training; national
+demand is fresher than that. The pipeline's history keeps the original endpoint.
+
 ### Wind forecast (WINDFOR)
 
 * Endpoints: `/forecast/generation/wind/history?publishTime=` and `/evolution?startTime=`

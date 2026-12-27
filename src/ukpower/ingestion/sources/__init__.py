@@ -11,7 +11,13 @@ from ukpower.ingestion.sources.elexon_daily import (
     ElexonWindSolarActual,
     ElexonWindSolarDayAhead,
 )
-from ukpower.ingestion.sources.elexon_forecasts import ElexonDemandForecast, ElexonWindForecast
+from ukpower.ingestion.sources.elexon_forecasts import (
+    ElexonDemandForecast,
+    ElexonNationalDemandForecast,
+    ElexonPublishWindowDataset,
+    ElexonTransmissionDemandForecast,
+    ElexonWindForecast,
+)
 from ukpower.ingestion.sources.elexon_market_index import ElexonMarketIndex
 from ukpower.ingestion.sources.elexon_settled_prices import ElexonSettledPrices
 from ukpower.ingestion.sources.elexon_system_prices import ElexonSystemPrices
@@ -40,4 +46,17 @@ def build_sources(settings: Settings) -> list[Source]:
         ElexonWindForecast(elexon, tz, decision),
         OpenMeteoForecast(settings.open_meteo, tz, decision),
         CarbonIntensity(settings.carbon_intensity.base_url, tz),
+    ]
+
+
+def build_live_demand_sources(settings: Settings) -> list[ElexonPublishWindowDataset]:
+    """The demand forecast datasets the live forecast reads since 18 December 2026.
+
+    Not in build_sources: the pipeline's history keeps the original endpoint, and back filling
+    these (TSDF holds every boundary for every issue) would download far more than needed.
+    """
+    elexon, tz, decision = settings.elexon.base_url, settings.tz, settings.decision_time_local
+    return [
+        ElexonNationalDemandForecast(elexon, tz, decision),
+        ElexonTransmissionDemandForecast(elexon, tz, decision),
     ]
